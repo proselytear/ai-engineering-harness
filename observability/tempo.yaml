@@ -1,0 +1,28 @@
+multitenancy_enabled: false
+server:
+  http_listen_port: 3200
+  grpc_listen_port: 9095
+  log_level: warn
+usage_report:
+  reporting_enabled: false
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+ingester:
+  lifecycler:
+    address: 127.0.0.1
+    interface_names: [lo]
+    ring:
+      kvstore:
+        store: inmemory
+      replication_factor: 1
+storage:
+  trace:
+    backend: local
+    local:
+      path: /tmp/tempo/blocks
+    wal:
+      path: /tmp/tempo/wal

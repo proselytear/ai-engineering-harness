@@ -1,0 +1,48 @@
+name: OPA and Vault
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      COMPOSE_FILE: compose/security.yaml
+      COMPOSE_PROJECT_NAME: access-lab-ci
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Start the isolated services and test Rego
+        run: |
+          docker compose --profile security up -d --wait --wait-timeout 90
+          docker compose run --rm policy-test
+          docker compose run --rm policy-demo
+      - name: Verify an allowed read, revocation in the same session and natural expiry
+        run: |
+          docker compose run --rm secured-run > "$RUNNER_TEMP/allowed.json"
+          jq -e '.ok and .opa.verdict == "ALLOW" and .source_reads == 1 and .sends == 0' "$RUNNER_TEMP/allowed.json"
+          docker compose run --rm --build access-test
+          docker compose run --rm --no-deps --entrypoint cat access-test /audit/latest.json > "$RUNNER_TEMP/events.json"
+          jq -e '
+            ([.[] | select(.event == "access") | [.status,.rows,.same_session]] ==
+             [["NO_GRANT",0,false],["OK",1,true],["REVOKED",0,true],
+              ["NO_GRANT",0,false],["OK",1,true],["EXPIRED",0,true]]) and
+            ([.[] | select(.event == "login") | .status] == ["DENIED","DENIED"])
+          ' "$RUNNER_TEMP/events.json"
+      - name: Stop OPA and verify refusal before reading the input
+        run: |
+          docker compose stop opa
+          rc=0
+          docker compose run --rm --no-deps secured-run > "$RUNNER_TEMP/denied.json" || rc=$?
+          test "$rc" -eq 2
+          jq -e '.ok == false and .code == "opa_unavailable" and .source_reads == 0 and .sends == 0' "$RUNNER_TEMP/denied.json"
+      - if: always()
+        run: docker compose --profile '*' down -v

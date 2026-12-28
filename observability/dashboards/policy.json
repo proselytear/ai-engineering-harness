@@ -1,0 +1,120 @@
+{
+  "title": "Harness · Решения политик",
+  "uid": "harness-policy",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "",
+  "editable": false,
+  "tags": [
+    "harness"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Какой ответ дала OPA",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"access-demo\"} | json | event=\"policy\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "READ и RELEASE имеют разные условия. Смотрите action, role, version и verdict."
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Что исполнил Harness",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | json | event=\"finish\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Сопоставьте opa_verdict и opa_version с source_reads и sends. Отсутствие полей OPA не подтверждает допуск."
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-main/overview",
+      "title": "Обзор",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    }
+  ]
+}

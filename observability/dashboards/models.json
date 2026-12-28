@@ -1,0 +1,120 @@
+{
+  "title": "Harness · Выбор модели и стоимость",
+  "uid": "harness-models",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "",
+  "editable": false,
+  "tags": [
+    "harness"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Модель, попытки и резерв",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | json | event=~\"route|attempt|generate|fallback\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Сначала сверьте идентификатор запуска. При локальной проверке модель может не вызываться."
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Расход и результат за запуск",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | json | event=\"finish\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "spent измеряет учебные баллы. Если token_usage=unavailable, число токенов неизвестно."
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-main/overview",
+      "title": "Обзор",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    }
+  ]
+}

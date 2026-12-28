@@ -1,0 +1,69 @@
+include:
+  - compose/security.yaml
+  - compose/agents.yaml
+  - path:
+      - observability/compose.yaml
+      - observability/profiles.yaml
+
+x-runtime: &runtime
+  profiles: [cli]
+  build: .
+  tmpfs: [/tmp:mode=1777]
+  read_only: true
+  cap_drop: [ALL]
+  cap_add: [CHOWN, SETUID, SETGID]
+  security_opt: [no-new-privileges:true]
+  volumes:
+    - type: bind
+      source: ${PROJECT:-./examples/minimal}
+      target: /project
+      read_only: true
+      bind: {create_host_path: false}
+    - ${PROJECT:-./examples/minimal}/.harness/runs:/project/.harness/runs
+    - ./approvals:/approvals:ro
+  command: [run, --project, /project, --feature, "${FEATURE:-HE-100}"]
+
+services:
+  harness:
+    <<: *runtime
+    network_mode: none
+  guarded:
+    <<: *runtime
+    networks: [security-net]
+    environment: {HARNESS_OPA: required}
+  observed:
+    <<: *runtime
+    networks: [lab, security-net]
+    environment: {HARNESS_COLLECTOR: compose, HARNESS_OPA: required}
+    command: [run, --project, /project, --feature, "${FEATURE:-HE-100}", --observe]
+  local-model:
+    <<: *runtime
+    networks: [inference]
+    environment: {HARNESS_OLLAMA: compose}
+    command: [run, --project, /project, --feature, "${FEATURE:-HE-100}", --allow-ollama, "${MODEL_TAG:-qwen3.5:4b}"]
+  audit-export:
+    profiles: [cli]
+    image: python:3.12.10-slim-bookworm
+    user: "100:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    working_dir: /export
+    networks: [lab]
+    environment: {HARNESS_COLLECTOR: compose}
+    volumes:
+      - ./harness:/export/harness:ro
+      - ./docker/audit.py:/export/audit.py:ro
+      - security-audit:/audit:ro
+    entrypoint: [python3, -B, audit.py]
+  telemetry-ready:
+    profiles: [cli]
+    image: python:3.12.10-slim-bookworm
+    networks: [lab]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    user: "65534:65534"
+    volumes:
+      - ./docker/ready.py:/ready.py:ro
+    entrypoint: [python3, -IB, /ready.py]

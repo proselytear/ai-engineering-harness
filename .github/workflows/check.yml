@@ -1,0 +1,66 @@
+name: Harness
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        version: ['3.11', '3.14']
+    container: python:${{ matrix.version }}-bookworm
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: python3 -B -m unittest discover -v
+      - name: Проверка интерфейса
+        run: |
+          python3 -B -m harness validate --project examples/minimal
+          python3 -B -m harness plan --project examples/minimal --feature HE-100
+          python3 -B -m harness validate --project examples/model
+          python3 -B -m harness approval --project examples/routing --feature HE-100 --author developer --reviewer auditor > approval.json
+          python3 -B -m harness run --project examples/routing --feature HE-100 --routing H2 --approval approval.json
+          python3 -B -m harness run --project examples/routing --feature HE-100 --routing H1
+          python3 -B -m harness status --project examples/routing
+      - name: HE-101. Переход на резерв и остановка при неизвестном исходе
+        run: |
+          python3 -B -m harness validate --project examples/fallback-live
+          python3 -B -m harness approval --project examples/fallback --feature HE-101 --author developer --reviewer auditor > approval.json
+          python3 -B -m harness run --project examples/fallback --feature HE-101 --routing H2 --approval approval.json --fallback backup --simulate unavailable > transition.json
+          status=0
+          python3 -B -m harness run --project examples/fallback --feature HE-101 --routing H2 --approval approval.json --fallback backup --simulate timeout > timeout.json || status=$?
+          test "$status" -eq 2
+          python3 -B - <<'PYTHON'
+          import json
+          from pathlib import Path
+          first = json.loads(Path("transition.json").read_bytes())
+          second = json.loads(Path("timeout.json").read_bytes())
+          assert first["effective_model"] == "backup" and first["fallback_used"]
+          assert second["code"] == "model_timeout" and not second["fallback_used"]
+          assert (first["spent"], second["spent"]) == (3, 2)
+          assert (first["simulated_sends"], second["simulated_sends"]) == (2, 1)
+          assert first["sends"] == second["sends"] == 0
+          PYTHON
+  observability:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - run: docker compose -f observability/compose.yaml config --quiet
+      - if: github.event_name == 'workflow_dispatch'
+        run: |
+          docker compose -f observability/compose.yaml up -d
+          python3 -B -m observability.smoke
+      - if: always() && github.event_name == 'workflow_dispatch'
+        run: docker compose -f observability/compose.yaml down

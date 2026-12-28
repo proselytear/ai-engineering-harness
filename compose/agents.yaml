@@ -1,0 +1,149 @@
+# Paths are relative to compose/. No host credentials or Docker socket.
+x-cli: &cli
+  profiles: [agents]
+  init: true
+  network_mode: none
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  user: hermes
+  working_dir: /opt/data
+  environment:
+    DO_NOT_TRACK: '1'
+    BEADS_ACTOR: student
+    BD_NON_INTERACTIVE: '1'
+    BEADS_NO_DAEMON: '1'
+    BEADS_DIR: /workspace/.beads
+    GIT_CONFIG_GLOBAL: /dev/null
+    PYTHONDONTWRITEBYTECODE: '1'
+  volumes:
+    - hermes-home:/opt/data
+x-beads: &beads
+  <<: *cli
+  build:
+    context: ../infrastructure/agents
+    dockerfile: Dockerfile
+    args:
+      BD_SOURCE: ${BD_SOURCE:-online}
+  working_dir: /workspace
+  volumes:
+    - task-board:/workspace
+    - hermes-home:/opt/data
+
+services:
+  hermes:
+    <<: *cli
+    image: nousresearch/hermes-agent@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
+    entrypoint: [hermes]
+    command: [--version]
+  hermes-automation:
+    <<: *cli
+    profiles: [automation]
+    image: nousresearch/hermes-agent@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
+    volumes:
+      - ../infrastructure/agents/automation.py:/automation.py:ro
+    entrypoint: [python3, /automation.py]
+  beads:
+    <<: *beads
+    entrypoint: [/usr/local/bin/board]
+    command: [ready]
+  agent-demo:
+    <<: *beads
+    volumes:
+      - task-board:/workspace
+      - hermes-home:/opt/data
+      - ../examples/minimal/.harness/project.json:/input/project.json:ro
+      - ../examples/minimal/spec.md:/input/spec.md:ro
+    entrypoint: [python3, /usr/local/bin/agent_demo.py]
+
+  hermes-local:
+    profiles: [agent-inference]
+    init: true
+    image: nousresearch/hermes-agent@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
+    user: hermes
+    working_dir: /opt/data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    networks: [agent-inference]
+    entrypoint: [python3, /prompt.py]
+    volumes:
+      - ../infrastructure/agents/prompt.py:/prompt.py:ro
+      - ../examples/minimal/spec.md:/input/spec.md:ro
+
+  ollama:
+    profiles: [inference]
+    image: ollama/ollama:0.18.1
+    volumes:
+      - model-cache:/root/.ollama
+    networks: [inference, model-download, agent-inference]
+    environment:
+      OLLAMA_NO_CLOUD: '1'
+    healthcheck:
+      test: [CMD, ollama, list]
+      interval: 8s
+      timeout: 5s
+      retries: 10
+
+  hindsight:
+    profiles: [memory]
+    image: ghcr.io/vectorize-io/hindsight@sha256:b664c5365079f9c782f89d1bbe765709534c973bf02bd60c8f1fdcca9625aba3
+    networks: [inference, memory-ui]
+    ports: ["127.0.0.1:${HINDSIGHT_UI_PORT:-29999}:9999"]
+    volumes:
+      - memory-db:/home/hindsight/.pg0
+    environment:
+      HF_HUB_OFFLINE: '1'
+      HINDSIGHT_API_LLM_PROVIDER: openai
+      HINDSIGHT_API_LLM_BASE_URL: http://ollama:11434/v1
+      HINDSIGHT_API_LLM_MODEL: qwen3.5:4b
+      HINDSIGHT_API_LLM_API_KEY: local
+      HINDSIGHT_API_LLM_MAX_RETRIES: '1'
+      HINDSIGHT_API_LLM_TIMEOUT: '120'
+      HINDSIGHT_API_RETAIN_EXTRACTION_MODE: chunks
+      HINDSIGHT_API_ENABLE_OBSERVATIONS: 'false'
+      HINDSIGHT_API_RERANKER_PROVIDER: rrf
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request as u; [u.urlopen('http://127.0.0.1:'+p,timeout=4).close() for p in ('8888/health','9999/')]"]
+      start_period: 120s
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    stop_grace_period: 45s
+
+  memory-demo:
+    profiles: [memory]
+    image: python:3.12.10-slim-bookworm
+    networks: [inference]
+    depends_on:
+      hindsight:
+        condition: service_healthy
+    user: "65534:65534"
+    read_only: true
+    volumes:
+      - ../infrastructure/agents/memory_demo.py:/demo.py:ro
+    entrypoint: [python3, -B, /demo.py]
+
+networks:
+  inference:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${INFERENCE_SUBNET:-10.249.95.0/28}
+  agent-inference:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${AGENT_INFERENCE_SUBNET:-10.249.95.48/28}
+  memory-ui:
+    ipam:
+      config:
+        - subnet: ${MEMORY_UI_SUBNET:-10.249.95.32/28}
+  model-download:
+    ipam:
+      config:
+        - subnet: ${MODEL_DOWNLOAD_SUBNET:-10.249.95.16/28}
+
+volumes:
+  hermes-home:
+  task-board:
+  memory-db:
+  model-cache:

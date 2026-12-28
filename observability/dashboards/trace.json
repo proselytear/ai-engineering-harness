@@ -1,0 +1,133 @@
+{
+  "title": "Harness · Одна попытка",
+  "uid": "harness-run",
+  "schemaVersion": 40,
+  "version": 4,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "",
+  "editable": false,
+  "tags": [
+    "harness"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "traces",
+      "title": "Tempo · один запуск Harness",
+      "datasource": {
+        "type": "tempo",
+        "uid": "harness-tempo"
+      },
+      "description": "У harness.run видны версия, маршрут и результат. Вложенные интервалы показывают разрешение и проверку входов.",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "tempo",
+            "uid": "harness-tempo"
+          },
+          "queryType": "traceql",
+          "query": "${trace_id}"
+        }
+      ],
+      "options": {
+        "spanFilters": {
+          "serviceName": "",
+          "spanName": "",
+          "duration": "",
+          "tags": []
+        },
+        "showTrace": true
+      }
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Loki · события этой попытки",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | trace_id=~\"0*${trace_id:regex}\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Сопоставьте идентификаторы событий и интервалов. При отказе найдите код в finish."
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "trace_id",
+        "label": "trace_id",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-main/overview",
+      "title": "Обзор",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-feature/history",
+      "title": "История задачи",
+      "keepTime": true
+    }
+  ]
+}

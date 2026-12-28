@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "project_id": "fallback",
+  "policy": {
+    "version": 1,
+    "enabled": true,
+    "allowed_tools": [
+      "read",
+      "verify"
+    ],
+    "allowed_models": [
+      "primary",
+      "backup"
+    ],
+    "budget": 3
+  },
+  "models": {
+    "primary": {
+      "provider": "offline",
+      "cost": 2
+    },
+    "backup": {
+      "provider": "offline",
+      "cost": 1
+    }
+  },
+  "features": {
+    "HE-101": {
+      "revision": "v1",
+      "approved": true,
+      "role": "reviewer",
+      "tools": [
+        "read",
+        "verify"
+      ],
+      "model": "primary",
+      "inputs": [
+        {
+          "path": "spec.md",
+          "sha256": "d5e62d377f0ecb16efbad59b56bd3bdd1ca3259da3b77d0b6c24482f66b65fae"
+        }
+      ],
+      "routing": {
+        "version": "H2",
+        "strategy": "priority",
+        "candidates": [
+          "primary",
+          "backup"
+        ]
+      }
+    }
+  }
+}

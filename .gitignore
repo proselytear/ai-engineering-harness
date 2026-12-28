@@ -1,0 +1,16 @@
+.work/
+**/__pycache__/
+*.py[cod]
+.venv/
+*.log
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+*.local
+**/.harness/runs/
+!.env.example

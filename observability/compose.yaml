@@ -1,0 +1,67 @@
+name: harness-telemetry
+x-lab: &lab
+  restart: "no"
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges]
+  tmpfs: ["/tmp:mode=1777"]
+  read_only: true
+  networks: [lab]
+services:
+  tempo:
+    <<: *lab
+    image: grafana/tempo:2.7.2
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes: ["./tempo.yaml:/etc/tempo.yaml:ro"]
+  mimir:
+    <<: *lab
+    working_dir: /tmp
+    image: grafana/mimir:2.16.0
+    command: ["-config.file=/etc/mimir.yaml"]
+    volumes: ["./mimir.yaml:/etc/mimir.yaml:ro"]
+  loki:
+    <<: *lab
+    image: grafana/loki:3.4.3
+    command: ["-config.file=/etc/loki.yaml"]
+    volumes: ["./loki.yaml:/etc/loki.yaml:ro"]
+  collector:
+    <<: *lab
+    image: otel/opentelemetry-collector-contrib:0.123.0
+    command: ["--config=/etc/collector.yaml"]
+    volumes: ["./collector.yaml:/etc/collector.yaml:ro"]
+    networks: [lab, loopback]
+    ports: ["127.0.0.1:24318:4318"]
+    depends_on: [tempo, mimir, loki]
+  grafana:
+    <<: *lab
+    image: grafana/grafana:11.6.0
+    networks: [lab, loopback]
+    ports: ["127.0.0.1:23000:3000"]
+    depends_on: [tempo, mimir, loki]
+    environment:
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/harness/overview.json
+      GF_PLUGINS_PUBLIC_KEY_RETRIEVAL_DISABLED: "true"
+      GF_LOG_LEVEL: warn
+    tmpfs: ["/tmp:mode=1777", "/var/lib/grafana:uid=472,gid=0,mode=0700"]
+    volumes:
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./dashboards:/etc/harness:ro
+networks:
+  lab:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${HARNESS_LAB_SUBNET:-10.249.97.0/28}"
+  loopback:
+    ipam:
+      config:
+        - subnet: "${HARNESS_EDGE_SUBNET:-10.249.97.16/28}"

@@ -1,0 +1,135 @@
+{
+  "title": "Harness · История задачи",
+  "uid": "harness-feature",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "",
+  "editable": false,
+  "tags": [
+    "harness"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Запуски · от решения политики до расхода",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | json | feature_trace_id=${feature_trace_id:doublequote} | event=\"finish\"",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Введите feature_trace_id. Раскройте строку и выберите TraceID для перехода в Tempo."
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "title": "События · выбор профиля и проверка входа",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} | json | feature_trace_id=${feature_trace_id:doublequote}",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Сопоставляйте события только внутри своего run_id. При большом числе записей сузьте период."
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "feature_trace_id",
+        "label": "feature_trace_id",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "hide": 0
+      }
+    ]
+  },
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-main/overview",
+      "title": "Обзор",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    }
+  ]
+}

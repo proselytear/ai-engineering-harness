@@ -1,0 +1,110 @@
+{
+  "title": "Harness · Независимые оценки",
+  "uid": "harness-evals",
+  "schemaVersion": 40,
+  "version": 1,
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "refresh": "",
+  "editable": false,
+  "tags": [
+    "harness"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Итог по набору и версии маршрута",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Ascending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"course-evals\"} | json",
+          "queryType": "range",
+          "direction": "forward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Сводка из файлов Evals. Время журнала соответствует отправке. report_time хранит время отчёта в наносекундах."
+    },
+    {
+      "id": 2,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Оценки с несовпадениями",
+      "type": "timeseries",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "datasource": {
+        "type": "prometheus",
+        "uid": "harness-mimir"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "eval_last_failed",
+          "legendFormat": "{{suite}} · {{routing}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "harness-mimir"
+          }
+        }
+      ],
+      "description": "Откройте подробный отчёт в .work и найдите первую неуспешную проверку."
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-main/overview",
+      "title": "Обзор",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    }
+  ]
+}

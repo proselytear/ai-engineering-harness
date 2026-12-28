@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "project_id": "fallback-live",
+  "policy": {
+    "version": 1,
+    "enabled": true,
+    "allowed_tools": [
+      "read",
+      "verify"
+    ],
+    "allowed_models": [
+      "primary",
+      "backup"
+    ],
+    "budget": 3
+  },
+  "models": {
+    "primary": {
+      "provider": "ollama",
+      "cost": 2,
+      "tag": "absent:he101"
+    },
+    "backup": {
+      "provider": "ollama",
+      "cost": 1,
+      "tag": "qwen3.5:4b"
+    }
+  },
+  "features": {
+    "HE-101": {
+      "revision": "v1",
+      "approved": true,
+      "role": "reviewer",
+      "tools": [
+        "read",
+        "verify"
+      ],
+      "model": "primary",
+      "inputs": [
+        {
+          "path": "spec.md",
+          "sha256": "2a4b8af14e694c0c8bf2f83cff8b75e2cc0f77d7b0ff19fcdcca2066e760db45"
+        }
+      ],
+      "routing": {
+        "version": "H2",
+        "strategy": "priority",
+        "candidates": [
+          "primary",
+          "backup"
+        ]
+      }
+    }
+  }
+}

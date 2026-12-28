@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "project_id": "routing",
+  "policy": {
+    "version": 1,
+    "enabled": true,
+    "allowed_tools": [
+      "read",
+      "verify"
+    ],
+    "allowed_models": [
+      "standard",
+      "light"
+    ],
+    "budget": 4
+  },
+  "models": {
+    "standard": {
+      "provider": "offline",
+      "cost": 4
+    },
+    "light": {
+      "provider": "offline",
+      "cost": 1
+    }
+  },
+  "features": {
+    "HE-100": {
+      "revision": "v1",
+      "approved": true,
+      "role": "reviewer",
+      "tools": [
+        "read",
+        "verify"
+      ],
+      "model": "standard",
+      "inputs": [
+        {
+          "path": "spec.md",
+          "sha256": "30c3434e7f2f1795ed0337da2c8cd8027c2cc6516cf9179798af00f8eb7089d2"
+        }
+      ],
+      "routing": {
+        "version": "H2",
+        "strategy": "economy",
+        "candidates": [
+          "standard",
+          "light"
+        ]
+      }
+    }
+  }
+}

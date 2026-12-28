@@ -1,0 +1,157 @@
+# Included from the platform Compose file. All paths are relative to this directory.
+x-tool: &tool
+  profiles: [security-tools]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  working_dir: /lab
+  user: "100:1000"
+  image: python:3.12.10-slim-bookworm
+  networks: [security-net]
+  depends_on:
+    opa: {condition: service_healthy}
+  volumes:
+    - ../harness:/lab/harness:ro
+    - ../infrastructure/security/demo.py:/lab/demo.py:ro
+  entrypoint: ["python3", "-B", "-m", "demo"]
+
+x-access: &access
+  profiles: [security-tools]
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  image: harness-access:local
+  pull_policy: never
+  build: ../infrastructure/security
+  network_mode: "service:access-db"
+  depends_on:
+    opa: {condition: service_healthy}
+    vault: {condition: service_healthy}
+    access-db: {condition: service_healthy}
+  volumes:
+    - ../harness:/lab/harness:ro
+    - ../infrastructure/security/demo.py:/lab/demo.py:ro
+    - operator-token:/operator:ro
+    - security-audit:/audit
+
+services:
+  opa:
+    profiles: [security, security-tools]
+    image: openpolicyagent/opa:1.23.2-static
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [security-net]
+    volumes:
+      - ../infrastructure/security/rego:/rules:ro
+    command: ["run", "--server", "--addr=0.0.0.0:8181", "--authorization=basic", "--log-level=error", "/rules/access.rego", "/rules/admin.rego"]
+    healthcheck:
+      test: ["CMD", "/opa", "eval", "--fail", 'http.send({"method":"GET","url":"http://127.0.0.1:8181/health"}).status_code == 200']
+      interval: 10s
+      start_interval: 1s
+      start_period: 10s
+      timeout: 5s
+      retries: 5
+
+  access-db:
+    profiles: [security, security-tools]
+    image: postgres:18-alpine
+    networks: [security-net]
+    environment:
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256 --auth-local=trust"
+      POSTGRES_PASSWORD_FILE: /dev/shm/init
+    tmpfs:
+      - /var/lib/postgresql:uid=70,gid=70,mode=0700
+    volumes:
+      - ../infrastructure/security/init-db.sh:/opt/init-db.sh:ro
+      - broker-password:/bootstrap
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        (umask 077; head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' >/dev/shm/init)
+        chown postgres /dev/shm/init
+        cp /opt/init-db.sh /docker-entrypoint-initdb.d/01.sh
+        chmod 0444 /docker-entrypoint-initdb.d/01.sh
+        exec docker-entrypoint.sh postgres -c listen_addresses=127.0.0.1 -c log_min_error_statement=panic
+    logging: {driver: "none"}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-q", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 15s
+      timeout: 5s
+      retries: 5
+
+  vault:
+    profiles: [security, security-tools]
+    image: hashicorp/vault:2.2.0
+    user: vault
+    network_mode: "service:access-db"
+    depends_on:
+      access-db: {condition: service_healthy, restart: true}
+    tmpfs:
+      - /tmp:mode=1777
+    volumes:
+      - ../infrastructure/security/init-vault.sh:/opt/start.sh:ro
+      - broker-password:/bootstrap:ro
+      - operator-token:/operator
+    environment:
+      HOME: /dev/shm
+      VAULT_ADDR: http://127.0.0.1:8200
+    entrypoint: ["/bin/sh", "/opt/start.sh"]
+    logging: {driver: "none"}
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /dev/shm/ready && vault status >/dev/null"]
+      interval: 10s
+      start_interval: 1s
+      start_period: 20s
+      timeout: 5s
+      retries: 5
+
+  policy-test:
+    profiles: [security-tools]
+    network_mode: none
+    image: openpolicyagent/opa:1.23.2-static
+    volumes:
+      - ../infrastructure/security/rego:/rules:ro
+    command: ["test", "-v", "/rules"]
+
+  policy-demo:
+    <<: *tool
+    command: ["policy"]
+
+  secured-run:
+    <<: *tool
+    volumes:
+      - ../harness:/lab/harness:ro
+      - ../examples/minimal/.harness/project.json:/project/.harness/project.json:ro
+      - ../examples/minimal/spec.md:/project/spec.md:ro
+    tmpfs:
+      - /project/.harness/runs:uid=100,gid=1000,mode=0700
+    environment:
+      HARNESS_OPA: required
+    entrypoint: ["python3", "-B", "-m", "harness"]
+    command: ["run", "--project", "/project", "--feature", "HE-100"]
+
+  vault-demo:
+    <<: *access
+    command: ["revoke"]
+
+  access-test:
+    <<: *access
+    command: ["all"]
+
+networks:
+  security-net:
+    internal: true
+    ipam:
+      config:
+        - subnet: "${ACCESS_LAB_SUBNET:-10.249.96.0/28}"
+
+volumes:
+  security-audit: {}
+  broker-password:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=70,gid=70,mode=0755"}
+  operator-token:
+    driver_opts: {type: tmpfs, device: tmpfs, o: "size=64k,uid=100,gid=1000,mode=0700"}

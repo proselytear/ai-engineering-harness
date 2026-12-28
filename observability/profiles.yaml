@@ -1,0 +1,6 @@
+services:
+  tempo: {profiles: [observability]}
+  loki: {profiles: [observability]}
+  mimir: {profiles: [observability]}
+  collector: {profiles: [observability]}
+  grafana: {profiles: [observability]}

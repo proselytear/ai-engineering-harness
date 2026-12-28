@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+cd /workspace
+if [ ! -d .git ]; then
+    git init --initial-branch=main --quiet
+    git config user.name Student
+    git config user.email student@example.invalid
+    git commit --allow-empty --quiet -m "Local task board"
+fi
+if [ ! -d .beads ]; then
+    bd init --prefix lab --non-interactive --quiet
+    bd metrics off >/dev/null
+fi
+exec bd "$@"

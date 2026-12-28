@@ -1,0 +1,220 @@
+{
+  "title": "Harness · Обзор",
+  "uid": "harness-main",
+  "version": 3,
+  "schemaVersion": 40,
+  "tags": [
+    "harness"
+  ],
+  "editable": false,
+  "refresh": "10s",
+  "timezone": "browser",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Длительность · последнее значение",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "harness-mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "showPoints": "always",
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "harness_last_duration_seconds{job=\"harness\"}",
+          "legendFormat": "{{strategy}} · {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "harness-mimir"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Чтения · последнее значение",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "harness-mimir"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "showPoints": "always",
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "harness_last_reads{job=\"harness\"}",
+          "legendFormat": "{{strategy}} · {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "harness-mimir"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Отправки · последнее значение",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "harness-mimir"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "showPoints": "always",
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "harness_last_sends{job=\"harness\"}",
+          "legendFormat": "{{strategy}} · {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "harness-mimir"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Условные единицы · последнее значение",
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "harness-mimir"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "showPoints": "always",
+            "lineWidth": 0
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "harness_last_spent{job=\"harness\"}",
+          "legendFormat": "{{strategy}} · {{outcome}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "harness-mimir"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 12
+      },
+      "title": "Результаты запусков",
+      "type": "logs",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "showTime": true,
+        "showLabels": false,
+        "showCommonLabels": false,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending",
+        "enableLogDetails": true,
+        "dedupStrategy": "none"
+      },
+      "datasource": {
+        "type": "loki",
+        "uid": "harness-loki"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "harness-loki"
+          },
+          "refId": "A",
+          "expr": "{service_name=\"harness\"} |= `\"event\":\"finish\"`",
+          "queryType": "range",
+          "direction": "backward",
+          "maxLines": 200
+        }
+      ],
+      "description": "Нажмите TraceID в раскрытой строке для перехода к событиям этой попытки."
+    }
+  ],
+  "links": [
+    {
+      "type": "link",
+      "url": "/d/harness-fallback/fallback",
+      "title": "Резервная модель",
+      "keepTime": true
+    },
+    {
+      "type": "link",
+      "url": "/d/harness-feature/history",
+      "title": "История задачи",
+      "keepTime": true
+    }
+  ]
+}
